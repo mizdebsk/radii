@@ -10,6 +10,61 @@ import (
 	"github.com/mizdebsk/radii/internal/mocks"
 )
 
+func TestHelpCommand(t *testing.T) {
+	run := func(args ...string) (string, error) {
+		t.Helper()
+		output, err := os.CreateTemp(t.TempDir(), "stdout")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer output.Close()
+		stdout := os.Stdout
+		os.Stdout = output
+		defer func() { os.Stdout = stdout }()
+
+		err = Run(append([]string{"radii"}, args...), "test", func() (api.CoreDeps, error) {
+			t.Fatal("help must not initialize system dependencies")
+			return api.CoreDeps{}, nil
+		})
+		data, readErr := os.ReadFile(output.Name())
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		return string(data), err
+	}
+
+	root, err := run("--help")
+	if err != nil || root == "" {
+		t.Fatalf("--help: %q, %v", root, err)
+	}
+	if got, err := run(); err == nil || got != root {
+		t.Errorf("no command: got %q, %v; want root help and an error", got, err)
+	}
+	if got, err := run("help"); err != nil || got != root {
+		t.Errorf("help: got %q, %v; want root help", got, err)
+	}
+	if got, err := run("--skip-subscriptions", "help"); err != nil || got != root {
+		t.Errorf("help after global option: got %q, %v; want root help", got, err)
+	}
+
+	for _, name := range []string{"install", "in", "remove", "rm", "list", "ls", "config"} {
+		t.Run(name, func(t *testing.T) {
+			want, err := run(name, "--help")
+			if err != nil || want == "" || want == root {
+				t.Fatalf("%s --help: %q, %v", name, want, err)
+			}
+			if got, err := run("help", name); err != nil || got != want {
+				t.Errorf("help %s: got %q, %v; want %q", name, got, err, want)
+			}
+		})
+	}
+	for _, args := range [][]string{{"help", "unknown"}, {"help", "remove", "--all"}} {
+		if _, err := run(args...); err == nil {
+			t.Errorf("%v: expected an error", args)
+		}
+	}
+}
+
 func TestInstallHelpAfterKernelOptions(t *testing.T) {
 	for _, args := range [][]string{
 		{"--kernel-variant", "64k", "--help"},

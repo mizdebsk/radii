@@ -11,6 +11,7 @@ Commands:
   remove     Remove driver stacks
   list       List driver stacks
   config     View or modify radii configuration
+  help       Show help for a command
 
 Run '%s <command> --help' for details.
 

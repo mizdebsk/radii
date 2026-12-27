@@ -27,6 +27,10 @@ func enablePartnerRepos(deps api.CoreDeps) {
 }
 
 func Execute(argv []string, deps api.CoreDeps, version string) error {
+	return Run(argv, version, func() (api.CoreDeps, error) { return deps, nil })
+}
+
+func Run(argv []string, version string, newDeps func() (api.CoreDeps, error)) error {
 	progName = filepath.Base(argv[0])
 	args := argv[1:]
 	if helpRequested(args) {
@@ -58,6 +62,30 @@ func Execute(argv []string, deps api.CoreDeps, version string) error {
 		return nil
 	}
 
+	rest := fs.Args()
+	if len(rest) == 0 {
+		printRootUsage()
+		return fmt.Errorf("no command specified")
+	}
+	if rest[0] == "help" {
+		switch len(rest) {
+		case 1:
+			printRootUsage()
+			return nil
+		case 2:
+			rest = []string{rest[1], "--help"}
+		default:
+			return fmt.Errorf("usage: %s help [command]", progName)
+		}
+	}
+	if helpRequested(rest[1:]) {
+		return runCommand(rest, api.CoreDeps{})
+	}
+
+	deps, err := newDeps()
+	if err != nil {
+		return err
+	}
 	cfg, err := config.Load(config.DefaultConfigPath)
 	if err != nil {
 		return err
@@ -81,11 +109,10 @@ func Execute(argv []string, deps api.CoreDeps, version string) error {
 		enablePartnerRepos(deps)
 	}
 
-	rest := fs.Args()
-	if len(rest) == 0 {
-		return fmt.Errorf("no command specified")
-	}
+	return runCommand(rest, deps)
+}
 
+func runCommand(rest []string, deps api.CoreDeps) error {
 	switch rest[0] {
 	case "install", "in":
 		return runInstall(rest[1:], deps)

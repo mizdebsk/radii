@@ -19,26 +19,27 @@ import (
 var version = "dev"
 
 func main() {
+	if err := cli.Run(os.Args, version, newDeps); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func newDeps() (api.CoreDeps, error) {
 	ctx := context.Background()
 	executor := exec.NewExecutor(ctx)
 	systemInfo, err := sysinfo.DetectSysInfo()
 	if err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
+		return api.CoreDeps{}, err
 	}
 
 	packageManager := dnf.NewPackageManager(executor)
 	repositoryManager := rhsm.NewRepositoryManager(executor, systemInfo)
 	providers := []api.Provider{nvidia.NewProvider(packageManager), amd.NewProvider(packageManager)}
-	deps := api.CoreDeps{
+	return api.CoreDeps{
 		SystemInfo:        systemInfo,
 		PackageManager:    packageManager,
 		RepositoryManager: repositoryManager,
 		Providers:         providers,
-	}
-
-	if err := cli.Execute(os.Args, deps, version); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
-	}
+	}, nil
 }
